@@ -4,26 +4,41 @@
 import PackageDescription
 
 let package = Package(
-    name: "LTMath",
+    name: "TMInt",
+	platforms: [
+		.iOS(.v17),
+		.macOS(.v14),
+		.tvOS(.v17),
+		.watchOS(.v10),
+		.visionOS(.v1)
+	],
     products: [
         // Products define the executables and libraries a package produces, making them visible to other packages.
         .library(
-            name: "LTMath",
-            targets: ["LTMath"]
+            name: "TMInt",
+            targets: ["TMInt"]
         ),
     ],
+	dependencies: [
+		// not sure why this needs to be local but it does not like the github repository
+		.package(path: "../libtommath")
+		// .package(url: "", from: "")
+	],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
         // Targets can depend on other targets in this package and products from dependencies.
         .target(
-            name: "LTMath",
+            name: "TMInt",
+			dependencies: [
+				.product(name: "libtommath", package: "libtommath")
+			],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ],
         ),
         .testTarget(
-            name: "LTMathTests",
-            dependencies: ["LTMath"],
+            name: "TMIntTests",
+            dependencies: ["TMInt"],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ],
