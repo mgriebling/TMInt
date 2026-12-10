@@ -22,10 +22,20 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 	/// extended integer storage
 	var x = mp_int(int: 0)
 
-	var isZero: Bool { x.used == 0 }
-	var isNeg: Bool  { x.sign == MP_NEG }
-	var isEven: Bool { x.used == 0 || (x.dp[0] & 1) == 0 }
-	var isOdd: Bool  { !isEven }
+	var isZero: Bool   { x.used == 0 }
+	var isNeg: Bool    { x.sign == MP_NEG }
+	var isEven: Bool   { x.used == 0 || (x.dp[0] & 1) == 0 }
+	var isOdd: Bool    { !isEven }
+	var int: Int       { Int(mp_get_i64(&x)) }
+	var double: Double { mp_get_double(&x) }
+	
+	var isSquare: Bool {
+		var isSquare: Bool = false
+		let _ = mp_is_square(&x, &isSquare)
+		return isSquare
+	}
+	
+	static var bitsPerDigit: Int { Int(MP_DIGIT_BIT) }
 	
 	public init(_ int: Int = 0) { mp_set_i64(&x, Int64(int)) }
 	
@@ -34,14 +44,9 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 	
 	// MARK: - Hashable compliance
 	public func hash(into hasher: inout Hasher) {
-		// allocate space for bytes
-		let numBytes = mp_sbin_size(&x)
-		var bytes = [UInt8](repeating: 0, count: numBytes)
-		var written: Int = 0
-		
-		// get bytes in self
-		let _ = mp_to_sbin(&x, &bytes, numBytes, &written)
-		hasher.combine(bytes)
+		var hvalue: mp_hval = 0
+		let _ = mp_hash(&x, &hvalue)
+		hasher.combine(hvalue)
 	}
 	
 	init(_ s: mp_int) { self.x = s }
@@ -118,7 +123,8 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 	}
 	
 	public convenience init<T: BinaryFloatingPoint>(_ source: T) {
-		self.init(Int(source))
+		self.init()
+		let _ = mp_set_double(&x, Double(source))
 	}
 	
 	public convenience init<T: BinaryInteger>(_ source: T) {
@@ -147,19 +153,29 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 	static public func %= (lhs: inout TMInt, rhs: TMInt) { lhs = lhs % rhs }
 	
 	static public func &= (lhs: inout TMInt, rhs: TMInt) {
-		let _ = mp_and(&lhs.x, &rhs.x, &lhs.x)
+		var c = mp_int(int: 0)
+		let _ = mp_and(&lhs.x, &rhs.x, &c)
+		lhs.x = c
 	}
 	static public func |= (lhs: inout TMInt, rhs: TMInt) {
-		let _ = mp_or(&lhs.x, &rhs.x, &lhs.x)
+		var c = mp_int(int: 0)
+		let _ = mp_or(&lhs.x, &rhs.x, &c)
+		lhs.x = c
 	}
 	static public func ^= (lhs: inout TMInt, rhs: TMInt) {
-		let _ = mp_xor(&lhs.x, &rhs.x, &lhs.x)
+		var c = mp_int(int: 0)
+		let _ = mp_xor(&lhs.x, &rhs.x, &c)
+		lhs.x = c
 	}
 	static public func >>= <RHS: BinaryInteger>(lhs: inout TMInt, rhs: RHS) {
-		let _ = mp_signed_rsh(&lhs.x, Int32(rhs), &lhs.x)
+		var c = mp_int(int: 0)
+		let _ = mp_signed_rsh(&lhs.x, Int32(rhs), &c)
+		lhs.x = c
 	}
 	static public func <<= <RHS: BinaryInteger>(lhs: inout TMInt, rhs: RHS) {
-		let _ = mp_mul_2d(&lhs.x, Int32(rhs), &lhs.x)
+		var c = mp_int(int: 0)
+		let _ = mp_mul_2d(&lhs.x, Int32(rhs), &c)
+		lhs.x = c
 	}
 	static public prefix func ~ (x: TMInt) -> TMInt {
 		let b: TMInt = 0
@@ -175,6 +191,35 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 	}
 }
 
+// MARK: - Utility Functions
+extension TMInt {
+	
+	static func divDigit (lhs: inout TMInt, digit: Int) {
+		var r = mp_int(int: 0)
+		var d = mp_digit(0)
+		let _ = mp_div_d(&lhs.x, mp_digit(digit), &r, &d)
+		lhs.x = r
+	}
+	
+	static func powDigit(lhs: TMInt, digit: Int) -> TMInt {
+		let r = TMInt(0)
+		let _ = mp_expt_n(&lhs.x, Int32(digit), &r.x)
+		return r
+	}
+	
+	static func logDigit(lhs: TMInt, digit: Int) -> Int {
+		var r = Int32(0)
+		let _ = mp_log_n(&lhs.x, Int32(digit), &r)
+		return Int(r)
+	}
+	
+	static func addDigit(lhs: inout TMInt, digit: Int) {
+		var r = mp_int(int: 0)
+		let _ = mp_add_d(&lhs.x, mp_digit(digit), &r)
+		lhs.x = r
+	}
+}
+
 // MARK: - Math Functions
 extension TMInt {
 	
@@ -184,16 +229,28 @@ extension TMInt {
 		return b
 	}
 	
-	static public func cbrt(_ x: TMInt) -> TMInt {
+	static public func root(_ x: TMInt, n: Int) -> TMInt? {
 		let b: TMInt = 0
-		let _ = mp_root_n(&x.x, 3, &b.x)   // cube root
-		return b
+		if mp_root_n(&x.x, Int32(n), &b.x) == MP_OKAY {   // nth root
+			return b
+		}
+		return nil
 	}
+	
+	static public func cbrt(_ x: TMInt) -> TMInt? { root(x, n: 3) }
 	
 	static public func pow<T:BinaryInteger>(_ x: TMInt, y: T) -> TMInt {
 		let b: TMInt = 0
 		let _ = mp_expt_n(&x.x, Int32(y), &b.x)
 		return b
+	}
+	
+	static public func log(_ x: TMInt, base: TMInt) -> Int? {
+		var b: Int32 = 0
+		if mp_log(&x.x, &base.x, &b) == MP_OKAY {
+			return Int(b)
+		}
+		return nil
 	}
 	
 	static public func pow(_ x: TMInt, y: TMInt, mod: TMInt) -> TMInt? {
@@ -202,6 +259,46 @@ extension TMInt {
 			return b
 		}
 		return nil  // error actually
+	}
+	
+	static public func rand(digits: Int) -> TMInt {
+		let b: TMInt = 0
+		let _ = mp_rand(&b.x, Int32(digits))
+		return b
+	}
+	
+	func hash() -> UInt64 {
+		var h: mp_hval = 0
+		let _ = mp_hash(&x, &h)
+		return h
+	}
+}
+
+extension TMInt: CustomStringConvertible {
+	
+	/// overrides the default string interpolation since the default seems to
+	/// ignore negative signs?
+	public var description: String { toString() }
+	
+	fileprivate func toString(with radix: Int = 10, uppercase: Bool = true) -> String {
+		// FIXME: Need to implement uppercase
+		var size = 0
+		var written = 0
+		let radix = Int32(radix)
+		let _ = mp_radix_size(&x, radix, &size)
+		var str = [CChar](repeating: 0, count: size+1)
+		let _ = mp_to_radix(&x, &str, size, &written, radix)
+		let s = String(cString: &str)
+		if !uppercase { return s.lowercased() }  // default is uppercased
+		return s
+	}
+}
+
+extension String {
+	
+	/// overrides the default radix String conversions -- just to be consistent
+	init(_ value: TMInt, radix: Int = 10, uppercase: Bool = true) {
+		self = value.toString(with: radix, uppercase: uppercase)
 	}
 }
 
