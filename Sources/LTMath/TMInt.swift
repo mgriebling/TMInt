@@ -186,6 +186,10 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 	static public func == (lhs: TMInt, rhs: TMInt) -> Bool {
 		mp_cmp(&lhs.x, &rhs.x) == MP_EQ
 	}
+	static public func == (lhs: TMInt, rhs: Int) -> Bool {
+		// FIXME: Problem in generic BinaryInteger '==' so override here
+		lhs == TMInt(rhs)
+	}
 	static public func < (lhs: TMInt, rhs: TMInt) -> Bool {
 		mp_cmp(&lhs.x, &rhs.x) == MP_LT
 	}
@@ -217,6 +221,19 @@ extension TMInt {
 		var r = mp_int(int: 0)
 		let _ = mp_add_d(&lhs.x, mp_digit(digit), &r)
 		lhs.x = r
+	}
+	
+	/// returns a * 2 ** b
+	static func mulpow2(a: TMInt, b: Int) -> TMInt {
+		let r = TMInt(0)
+		let _ = mp_mul_2d(&a.x, Int32(b), &r.x)
+		return r
+	}
+	
+	static func radixSize(a: TMInt, radix: Int) -> Int {
+		var size = 0
+		let _ = mp_radix_size(&a.x, Int32(radix), &size)
+		return size
 	}
 }
 
@@ -253,12 +270,85 @@ extension TMInt {
 		return nil
 	}
 	
+	static public func invMod(_ x: TMInt, mod: TMInt) -> TMInt? {
+		let b: TMInt = 0
+		if mp_invmod(&x.x, &mod.x, &b.x) == MP_OKAY {
+			return b
+		}
+		return nil
+	}
+	
+	static public func sqrtModPrime(_ x: TMInt, mod: TMInt) -> TMInt? {
+		let b = TMInt(0)
+		if mp_sqrtmod_prime(&x.x, &mod.x, &b.x) == MP_OKAY {
+			return b
+		}
+		return nil
+	}
+	
+	public struct PrimeFlags: OptionSet, Sendable {
+		public var rawValue: Int
+		
+		public init(rawValue: Int) {
+			self.rawValue = rawValue
+		}
+		
+		static let none = PrimeFlags([])
+		static let bbs  = PrimeFlags(rawValue: 0x1)	// Make the prime congruent to 3 modulo 4
+		static let safe = PrimeFlags(rawValue: 0x2) // Make a prime such that (p-1)/2 == prime
+		static let msb2 = PrimeFlags(rawValue: 0x8) // force 2nd MSB to 1
+	}
+	
+	static public func primeRabinMillerTrials(size: Int) -> Int {
+		Int(mp_prime_rabin_miller_trials(Int32(size)))
+	}
+	
+	static public func isPrime(_ a: TMInt, t: Int) -> Bool? {
+		var res = false
+		if mp_prime_is_prime(&a.x, Int32(t), &res) == MP_OKAY {
+			return res
+		}
+		return nil
+	}
+	
+	static public func primeFrobeniusUnderwood(_ b: TMInt) -> Bool? {
+		var res = false
+		if mp_prime_frobenius_underwood(&b.x, &res) == MP_OKAY {
+			return res
+		}
+		return nil
+	}
+	
+	static public func primeStrongLucasSelfridge(_ b: TMInt) -> Bool? {
+		var res = false
+		if  mp_prime_strong_lucas_selfridge(&b.x, &res) == MP_OKAY {
+			return res
+		}
+		return nil
+	}
+	
+	static public func nextPrime(after a: TMInt, t: Int, bbs: Bool) -> TMInt? {
+		let b = a
+		if mp_prime_next_prime(&b.x, Int32(t), bbs) == MP_OKAY {
+			return b
+		}
+		return nil
+	}
+	
+	static public func primeRand(_ t: Int, size: Int, flags: PrimeFlags) -> TMInt? {
+		let b = TMInt(0)
+		if mp_prime_rand(&b.x, Int32(t), Int32(size), Int32(flags.rawValue)) == MP_OKAY {
+			return b
+		}
+		return nil
+	}
+	
 	static public func pow(_ x: TMInt, y: TMInt, mod: TMInt) -> TMInt? {
 		let b: TMInt = 0
 		if mp_exptmod(&x.x, &y.x, &mod.x, &b.x) == MP_OKAY {
 			return b
 		}
-		return nil  // error actually
+		return nil
 	}
 	
 	static public func rand(digits: Int) -> TMInt {
@@ -281,7 +371,6 @@ extension TMInt: CustomStringConvertible {
 	public var description: String { toString() }
 	
 	fileprivate func toString(with radix: Int = 10, uppercase: Bool = true) -> String {
-		// FIXME: Need to implement uppercase
 		var size = 0
 		var written = 0
 		let radix = Int32(radix)
@@ -333,6 +422,7 @@ extension TMInt : ExpressibleByIntegerLiteral {
 					carry = overflow ? 1 : 0
 				}
 				if carry > 0 { bytes.append(UInt8(carry)) }
+				bytes.append(1)  // negative sign
 			} else {
 				for wordIndex in 0..<wordCount {
 					var word = value[wordIndex]
@@ -340,6 +430,7 @@ extension TMInt : ExpressibleByIntegerLiteral {
 						bytes.append(UInt8(word & 0xFF)); word >>= 8
 					}
 				}
+				bytes.append(0)  // positive sign
 			}
 			
 			// turn into mp_int

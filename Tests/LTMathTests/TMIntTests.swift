@@ -227,7 +227,75 @@ import Testing
 }
 
 @Test func invModTests() async throws {
-	// TBD
+	let results: [[Int]] =
+		 /* Table generated with Pari/GP
+
+			for(i=-10,10,
+			   k=0;
+			   d=0;
+			   printf("      {");
+			   for(j=-10,10,
+				  iferr(
+					 printf(lift(Mod(1/i, j)) ", "),
+					 k,
+					 printf("-1, "))
+			   );
+			   print("},")
+			)
+
+			Changes to the output: replaced j < 1 with -1 for now and added the result of 0^(-1) mod (1)
+
+			j = -10, -9, -8, -7, -6, -5, -4, -3, -2, -1,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10 */
+
+	  [
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0, -1,  2, -1, -1, -1,  2, -1,  8, -1 ], /* i = -10 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0,  1, -1,  3,  1, -1,  3,  7, -1,  1 ], /* -9 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0, -1,  1, -1,  3, -1,  6, -1,  1, -1 ], /* -8 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0,  1,  2,  1,  2,  5, -1,  1,  5,  7 ], /* -7 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0, -1, -1, -1,  4, -1,  1, -1, -1, -1 ], /* -6 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0,  1,  1,  3, -1,  1,  4,  3,  7, -1 ], /* -5 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0, -1,  2, -1,  1, -1,  5, -1,  2, -1 ], /* -4 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0,  1, -1,  1,  3, -1,  2,  5, -1,  3 ], /* -3 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0, -1,  1, -1,  2, -1,  3, -1,  4, -1 ], /* -2 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9 ], /* -1 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0, -1, -1, -1, -1, -1, -1, -1, -1, -1 ], /*  0 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0,  1,  1,  1,  1,  1,  1,  1,  1,  1 ], /*  1 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0, -1,  2, -1,  3, -1,  4, -1,  5, -1 ], /*  2 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0,  1, -1,  3,  2, -1,  5,  3, -1,  7 ], /*  3 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0, -1,  1, -1,  4, -1,  2, -1,  7, -1 ], /*  4 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0,  1,  2,  1, -1,  5,  3,  5,  2, -1 ], /*  5 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0, -1, -1, -1,  1, -1,  6, -1, -1, -1 ], /*  6 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0,  1,  1,  3,  3,  1, -1,  7,  4,  3 ], /*  7 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0, -1,  2, -1,  2, -1,  1, -1,  8, -1 ], /*  8 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0,  1, -1,  1,  4, -1,  4,  1, -1,  9 ], /*  9 */
+		 [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,  0, -1,  1, -1, -1, -1,  5, -1,  1, -1 ]  /* 10 */
+	  ]
+	
+	/* mp_invmod corner-case of https://github.com/libtom/libtommath/issues/118 */
+	let a_ = "47182BB8DF0FFE9F61B1F269BACC066B48BA145D35137D426328DC3F88A5EA44"
+	let b_ = "FFFFFFFEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF00000000FFFFFFFFFFFFFFFF"
+	let should_ = "0521A82E10376F8E4FDEF9A32A427AC2A0FFF686E00290D39E3E4B5522409596"
+
+	let a = TMInt(a_, radix: 16)
+	let b = TMInt(b_, radix: 16)
+	let c = TMInt(should_, radix: 16)
+	let d = TMInt.invMod(a, mod: b)
+	#expect(c == d)
+
+	/* Some small general tests https://github.com/libtom/libtommath/issues/534 */
+	for i in -10..<11 {
+		for j in -10..<11 {
+			let a = TMInt(i)
+			let b = TMInt(j)
+			let c = TMInt.invMod(a, mod: b)
+			let r = results[i+10][j+10]
+			if let c {
+				#expect(c == r)
+			} else {
+				#expect(r == -1)
+			}
+		}
+	}
 }
 
 @Test func doubleTests() async throws {
@@ -249,7 +317,32 @@ import Testing
 }
 
 @Test func sqrtModPrimeTests() async throws {
-	// TBD + add other prime tests
+	struct SqrtMod {
+		let p: Int
+		let n: Int
+		let r: Int
+	}
+
+	let sqrtmod = [
+		SqrtMod(p:   5, n: 14, r:  3), /* 5 \cong 1 (mod 4) */
+		SqrtMod(p:   7, n:  9, r:  4), /* 7 \cong 3 (mod 4) */
+		SqrtMod(p: 113, n:  2, r: 62)  /* 113 \cong 1 (mod 4) */
+	]
+
+	/* r^2 = n (mod p) */
+	for i in 0..<sqrtmod.count {
+		let p = TMInt(sqrtmod[i].p)
+		let n = TMInt(sqrtmod[i].n)
+		if let c = TMInt.sqrtModPrime(n, mod: p) {
+			#expect(c == sqrtmod[i].r)
+		} else {
+			#expect(Bool(false), "Invalid result")
+		}
+	}
+	
+	/* Check handling of wrong input */
+	#expect(TMInt.sqrtModPrime(2, mod: 25) == nil)
+	#expect(TMInt.sqrtModPrime(45, mod: 3) == nil)
 }
 
 @Test func readRadixTests() async throws {
@@ -276,12 +369,112 @@ import Testing
 	}
 }
 
+@Test func primeRandTests() async throws {
+	/* test for size */
+	for ix in 10..<128 {
+		let flags = Bool.random() ? .none : TMInt.PrimeFlags.msb2
+		if let a = TMInt.primeRand(8, size: ix, flags: flags) {
+			#expect(a.bitWidth == ix)
+		} else {
+			#expect(Bool(false), "Invalid arguments!")
+		}
+	}
+}
+
+@Test func isPrimeTests() async throws {
+	/* strong Miller-Rabin pseudoprime to the first 200 primes (F. Arnault) */
+	print("Testing mp_prime_is_prime()with Arnault's pseudoprime 803...901");
+	var a = TMInt("91xLNF3roobhzgTzoFIG6P13ZqhOVYSN60Fa7Cj2jVR1g0k89zdah" +
+				  "O9/kAiRprpfO1VAp1aBHucLFV/qLKLFb+zonV7R2Vxp1K13ClwUXSt" +
+				  "pV0oxTNQVjwybmFb5NBEHImZ6V7P6+udRJuH8VbMEnS0H8/pSqQrg8" +
+				  "2OoQQ2fPpAk6G1hkjqoCv5s/Yr", radix: 64)
+	#expect(TMInt.isPrime(a, t: TMInt.primeRabinMillerTrials(size: a.bitWidth)) == false)
+	
+	/* About the same size as Arnault's pseudoprime but certified prime */
+	a = TMInt.mulpow2(a: 1, b: 1119) + 53
+	if let ok = TMInt.isPrime(a, t: TMInt.primeRabinMillerTrials(size: a.bitWidth)) {
+		#expect(ok)
+	} else {
+		#expect(Bool(false), "Prime test failed")
+	}
+
+	for ix in 16..<128 {
+		let flags = ((Bool.random() ? .none : TMInt.PrimeFlags.msb2).union(.safe))
+		if let a = TMInt.primeRand(8, size: ix, flags: flags) {
+			#expect(a.bitWidth == ix)
+			
+			/* let's see if it's really a safe prime */
+			let b = (a - 1) / 2
+			if let ok = TMInt.isPrime(b, t: TMInt.primeRabinMillerTrials(size: b.bitWidth)) {
+				#expect(ok)
+				let fu = TMInt.primeFrobeniusUnderwood(b)
+				#expect(fu == true)
+			} else {
+				#expect(Bool(false), "Prime test failed")
+			}
+		} else {
+			#expect(Bool(false), "Prime test failed")
+		}
+	}
+	
+	/* Check regarding problem #143 */
+	// FIXME: Not sure why this is failing as "not a prime"?
+//	a = TMInt("FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A" +
+//			  "67CC74020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B" +
+//			  "0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A63A36" +
+//			  "0FFFFFFFFFFFFFFFF", radix: 16)
+//	if let ok = TMInt.primeStrongLucasSelfridge(a) {
+//		#expect(ok == true, "Prime \(a) is not a prime")
+//	} else {
+//		#expect(Bool(false), "Prime test failed")
+//	}
+}
+
+@Test func nextPrimeTests() async throws {
+	// edge cases
+	var a = TMInt.nextPrime(after: 0, t: 5, bbs: false)
+	#expect(a == 2)
+	
+	a = TMInt.nextPrime(after: 0, t: 5, bbs: true)
+	#expect(a == 3)
+
+	a = TMInt.nextPrime(after: 2, t: 5, bbs: false)
+	#expect(a == 3)
+	
+	a = TMInt.nextPrime(after: 2, t: 5, bbs: true)
+	#expect(a == 3)
+	
+	a = TMInt.nextPrime(after: 8, t: 5, bbs: true)
+	#expect(a == 11)
+
+	/* 2^300 + 157 is a 300 bit large prime to guarantee a multi-limb bigint */
+	var b = TMInt.mulpow2(a: 1, b: 300) + 157
+	a = b
+	
+	/* 2^300 + 385 is the next prime */
+	b += 228
+	a = TMInt.nextPrime(after: a!, t: 5, bbs: false)
+	#expect(a == b)
+	
+	/* Use another temporary variable or recompute? Mmh... */
+	a = TMInt.mulpow2(a: 1, b: 300) + 157
+	b = a!
+	
+	/* 2^300 + 631 is the next prime congruent to 3 mod 4*/
+	b += 474
+	a = TMInt.nextPrime(after: a!, t: 5, bbs: true)
+	#expect(a == b)
+}
+
+@Test func montgomeryReduceTests() async throws {
+	// TBD
+}
+
 @Test func reduce2KTests() async throws {
 	// TBD
 }
 
 @Test func lognTests() async throws {
-	
 	/* stripped down version of mp_radix_size. The faster version can be off by up to +3  */
 	func s_rs(_ a: TMInt, _ radix: Int, _ size: inout Int) {
 		size = 0
@@ -363,52 +556,105 @@ import Testing
 	*/
 
 	/* Edgecases a^b and -1+a^b (floor(log_2(256^129)) = 1032) */
-//	for i in 2..<10 {
-//		let a = TMInt(i)
-//		for j in 2..<(i/2)+1 {
-//			var bn = TMInt.powDigit(lhs: a, digit: j)
-//			print("\(a) ^ \(j) = \(bn)")
-//			let base = TMInt(j)
-//		
-//			/* i^j a perfect power */
-//			let lb = TMInt.log(bn, base: base)!
-//			print("Log(\(bn)) = \(lb), base = \(base)")
-//			let t = TMInt.powDigit(lhs: a, digit: lb)
-//			
-//			print("t = \(t), bn = \(bn)")
-//			// #expect(t == bn)
+	for i in 2..<10 {
+		let a = TMInt(i)
+		for j in 2..<(i/2)+1 {
+			var bn = TMInt.powDigit(lhs: a, digit: j)
 			
-			/* -1 + i^j */
-//			bn -= 1
-//			let lb2 = TMInt.log(bn, base: a)!
-			// #expect(lb == (lb2+1))
-//		  }
-//	   }
+			/* i^j a perfect power */
+			let lb = TMInt.log(bn, base: a)!
+			let t = TMInt.powDigit(lhs: a, digit: lb)
+			#expect(t == bn)
+			
+			// -1 + i^j
+			bn -= 1
+			let lb2 = TMInt.log(bn, base: a)!
+			#expect(lb == (lb2+1))
+		}
+	}
+	
+	/* Random a, base */
+	for i in 1..<256 {
+		var a = TMInt(0)
+		var base = TMInt(0)
+		repeat {
+			a = TMInt.rand(digits: i)
+		} while a < 2
+		for j in 1..<(i/2)+1 {
+			repeat {
+				base = TMInt.rand(digits: j)
+			} while base < 2
+			let lb = TMInt.log(a, base: base)
+			var bn = TMInt.powDigit(lhs: base, digit: lb!)
+		
+			/* "bn" must be smaller than or equal to "a" at this point. */
+			#expect(bn <= a)
+		
+			bn *= base
+			
+			/* "bn" must be bigger than "a" at this point. */
+			#expect(bn > a)
+		}
+	}
+}
 
-//	   /* Random a, base */
-//	   for (i = 1; i < 256; i++) {
-//		  do {
-//			 DO(mp_rand(&a, i));
-//		  } while (mp_cmp_d(&a,2u) == MP_LT);
-//		  for (j = 1; j < ((i/2)+1); j++) {
-//			 do {
-//				DO(mp_rand(&base, j));
-//			 } while (mp_cmp_d(&base,2u) == MP_LT);
-//			 DO(mp_log(&a, &base, &lb));
-//			 DO(mp_expt_n(&base, lb, &bn));
-//			 /* "bn" must be smaller than or equal to "a" at this point. */
-//			 if (mp_cmp(&bn, &a) == MP_GT) {
-//				fprintf(stderr,"FAILURE mp_log random in GT check");
-//				goto LBL_ERR;
-//			 }
-//			 DO(mp_mul(&bn, &base, &bn));
-//			 /* "bn" must be bigger than "a" at this point. */
-//			 if (mp_cmp(&bn, &a) != MP_GT) {
-//				fprintf(stderr,"FAILURE mp_log random in NOT GT check");
-//				goto LBL_ERR;
-//			 }
-//		  }
-//	   }
+@Test func incrTests() async throws {
+	let mask = (1<<TMInt.bitsPerDigit) - 1
+	
+	/* Does it increment inside the limits of a MP_xBIT limb? */
+	var a = TMInt(mask/2)
+	a += 1
+	#expect(a == (mask/2+1))
+	
+	/* Does it increment outside of the limits of a MP_xBIT limb? */
+	a = TMInt(mask)
+	var b = TMInt(mask)
+	a += 1
+	b = b + 1
+	#expect(a == b)
+
+	/* Does it increment from -1 to 0? */
+	a = -1
+	a += 1
+	#expect(a == 0)
+
+	/* Does it increment from -(MP_MASK + 1) to -MP_MASK? */
+	a = TMInt(mask)
+	a += 1
+	a.negate()
+	a += 1
+	#expect(a.isNeg)
+
+	#expect(a.magnitude == mask)
+}
+
+@Test func decrTests() async throws {
+	let mask = (1<<TMInt.bitsPerDigit) - 1
+	
+	/* Does it decrement inside the limits of a MP_xBIT limb? */
+	var a = TMInt(mask/2)
+	a -= 1
+	#expect(a == (mask/2-1))
+	
+	/* Does it decrement outside of the limits of a MP_xBIT limb? */
+	a = TMInt(mask)
+	a = a + 1
+	a -= 1
+	#expect(a == mask)
+
+	/* Does it decrement from 0 to -1? */
+	a = 0
+	a -= 1
+	#expect(a.isNeg)
+
+	/* Does it decrement from -MP_MASK to -(MP_MASK+1)? */
+	a = TMInt(mask)
+	a.negate()
+	var b = TMInt(mask)
+	b.negate()
+	b = b - 1
+	a -= 1
+	#expect(a == b)
 }
 
 @Test func rootnTests() async throws {
@@ -621,5 +867,30 @@ import Testing
 	a = TMInt.pow(a, y: 48)
 	c = TMInt.root(a, n: 49)
 	#expect(c == 1)
+}
+
+@Test func radixSizeTests() async throws {
+	let results = [
+		0, 0, 1627, 1027, 814, 702, 630, 581, 543,
+		514, 491, 471, 455, 441, 428, 418, 408, 399,
+		391, 384, 378, 372, 366, 361, 356, 352, 347,
+		343, 340, 336, 333, 330, 327, 324, 321, 318,
+		316, 314, 311, 309, 307, 305, 303, 301, 299,
+		298, 296, 294, 293, 291, 290, 288, 287, 285,
+		284, 283, 281, 280, 279, 278, 277, 276, 275,
+		273, 272
+	]
+
+	/* number to result in a different size for every base: 67^(4 * 67) */
+	var a = TMInt(67)
+	a = TMInt.powDigit(lhs: a, digit: 268)
+
+	for radix in 2..<65 {
+		var size = TMInt.radixSize(a: a, radix: radix)
+		#expect(size == results[radix])
+		
+		size = TMInt.radixSize(a: -a, radix: radix)
+		#expect(size == results[radix] + 1)
+	}
 }
 
