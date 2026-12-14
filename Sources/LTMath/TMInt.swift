@@ -49,6 +49,7 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 		hasher.combine(hvalue)
 	}
 	
+	// MARK: - mp_int init
 	init(_ s: mp_int) { self.x = s }
 	
 	// MARK: - Numeric & SignedNumeric
@@ -63,25 +64,51 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 		self.init(exact)
 	}
 	
-	static public func + (lhs: TMInt, rhs: TMInt) -> TMInt {
+	static public func + <T: BinaryInteger> (lhs: TMInt, rhs: T) -> TMInt {
 		let c: TMInt = 0
-		let _ = mp_add(&lhs.x, &rhs.x, &c.x)
+		if rhs is Int, rhs.signum() >= 0 {
+			let _ = mp_add_d(&lhs.x, mp_digit(rhs), &c.x)
+		} else {
+			if let rhs = rhs as? TMInt {
+				let _ = mp_add(&lhs.x, &rhs.x, &c.x)
+			} else {
+				return lhs + rhs
+			}
+		}
 		return c
 	}
 	
-	static public func - (lhs: TMInt, rhs: TMInt) -> TMInt {
+	static public func - <T: BinaryInteger> (lhs: TMInt, rhs: T) -> TMInt {
 		let c: TMInt = 0
-		let _ = mp_sub(&lhs.x, &rhs.x, &c.x)
+		if rhs is Int, rhs.signum() >= 0 {
+			let _ = mp_sub_d(&lhs.x, mp_digit(rhs), &c.x)
+		} else {
+			if let rhs = rhs as? TMInt {
+				let _ = mp_sub(&lhs.x, &rhs.x, &c.x)
+			} else {
+				return lhs - rhs
+			}
+		}
 		return c
 	}
 	
-	static public func * (lhs: TMInt, rhs: TMInt) -> TMInt {
+	static public func * <T: BinaryInteger> (lhs: TMInt, rhs: T) -> TMInt {
 		let c: TMInt = 0
-		let _ = mp_mul(&lhs.x, &rhs.x, &c.x)
+		if rhs is Int, rhs.signum() >= 0 {
+			let _ = mp_mul_d(&lhs.x, mp_digit(rhs), &c.x)
+		} else {
+			if let rhs = rhs as? TMInt {
+				let _ = mp_mul(&lhs.x, &rhs.x, &c.x)
+			} else {
+				return lhs * rhs
+			}
+		}
 		return c
 	}
 	
-	static public func *= (lhs: inout TMInt, rhs: TMInt) { lhs = lhs * rhs }
+	static public func *= <T: BinaryInteger> (lhs: inout TMInt, rhs: T) {
+		lhs = lhs * rhs
+	}
 	
 	// MARK: - BinaryInteger
 	static public var isSigned: Bool { true }
@@ -139,18 +166,43 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 		self.init(Int(clamping: source))
 	}
 	
-	static public func / (lhs: TMInt, rhs: TMInt) -> TMInt {
-		let c: TMInt = 0  // lhs div rhs
-		let _ = mp_div(&lhs.x, &rhs.x, &c.x, nil)
+	static public func / <T:BinaryInteger> (lhs: TMInt, rhs: T) -> TMInt {
+		let c: TMInt = 0
+		if rhs is Int, rhs.signum() >= 0 {
+			let _ = mp_div_d(&lhs.x, mp_digit(rhs), &c.x, nil)
+		} else {
+			if let rhs = rhs as? TMInt {
+				let _ = mp_div(&lhs.x, &rhs.x, &c.x, nil)
+			} else {
+				return lhs / rhs
+			}
+		}
 		return c
 	}
-	static public func /= (lhs: inout TMInt, rhs: TMInt) { lhs = lhs / rhs }
-	static public func % (lhs: TMInt, rhs: TMInt) -> TMInt {
-		let c: TMInt = 0  // lhs mod rhs
-		let _ = mp_div(&lhs.x, &rhs.x, nil, &c.x)
+	
+	static public func /= <T:BinaryInteger> (lhs: inout TMInt, rhs: T) {
+		lhs = lhs / rhs
+	}
+	
+	static public func % <T:BinaryInteger> (lhs: TMInt, rhs: T) -> TMInt {
+		let c: TMInt = 0
+		if rhs is Int, rhs.signum() >= 0 {
+			var d: mp_digit = 0
+			let _ = mp_div_d(&lhs.x, mp_digit(rhs), nil, &d)
+			return TMInt(d)
+		} else {
+			if let rhs = rhs as? TMInt {
+				let _ = mp_mod(&lhs.x, &rhs.x, &c.x)
+			} else {
+				return lhs % rhs
+			}
+		}
 		return c
 	}
-	static public func %= (lhs: inout TMInt, rhs: TMInt) { lhs = lhs % rhs }
+	
+	static public func %= <T:BinaryInteger> (lhs: inout TMInt, rhs: T) {
+		lhs = lhs % rhs
+	}
 	
 	static public func &= (lhs: inout TMInt, rhs: TMInt) {
 		var c = mp_int(int: 0)
@@ -167,12 +219,12 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 		let _ = mp_xor(&lhs.x, &rhs.x, &c)
 		lhs.x = c
 	}
-	static public func >>= <RHS: BinaryInteger>(lhs: inout TMInt, rhs: RHS) {
+	static public func >>= <T: BinaryInteger> (lhs: inout TMInt, rhs: T) {
 		var c = mp_int(int: 0)
 		let _ = mp_signed_rsh(&lhs.x, Int32(rhs), &c)
 		lhs.x = c
 	}
-	static public func <<= <RHS: BinaryInteger>(lhs: inout TMInt, rhs: RHS) {
+	static public func <<= <T: BinaryInteger> (lhs: inout TMInt, rhs: T) {
 		var c = mp_int(int: 0)
 		let _ = mp_mul_2d(&lhs.x, Int32(rhs), &c)
 		lhs.x = c
@@ -183,12 +235,9 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 		return b
 	}
 	
-	static public func == (lhs: TMInt, rhs: TMInt) -> Bool {
-		mp_cmp(&lhs.x, &rhs.x) == MP_EQ
-	}
-	static public func == (lhs: TMInt, rhs: Int) -> Bool {
-		// FIXME: Problem in generic BinaryInteger '==' so override here
-		lhs == TMInt(rhs)
+	static public func == <T: BinaryInteger> (lhs: TMInt, rhs: T) -> Bool {
+		let rhs = rhs is Int ? TMInt(rhs) : rhs as! TMInt
+		return mp_cmp(&lhs.x, &rhs.x) == MP_EQ
 	}
 	static public func < (lhs: TMInt, rhs: TMInt) -> Bool {
 		mp_cmp(&lhs.x, &rhs.x) == MP_LT
@@ -208,6 +257,12 @@ extension TMInt {
 	static func powDigit(lhs: TMInt, digit: Int) -> TMInt {
 		let r = TMInt(0)
 		let _ = mp_expt_n(&lhs.x, Int32(digit), &r.x)
+		return r
+	}
+	
+	static func pow2(b: Int) -> TMInt {
+		let r = TMInt(0)
+		let _ = mp_2expt(&r.x, Int32(b))
 		return r
 	}
 	
@@ -355,6 +410,22 @@ extension TMInt {
 		let b: TMInt = 0
 		let _ = mp_rand(&b.x, Int32(digits))
 		return b
+	}
+	
+	static public func reduceIs2K(_ a: TMInt) -> Bool {
+		mp_reduce_is_2k(&a.x)
+	}
+	
+	static public func reduce2KSetup(_ a: TMInt) -> UInt {
+		var tmp: mp_digit = 0
+		let _ = mp_reduce_2k_setup(&a.x, &tmp)
+		return UInt(tmp)
+	}
+	
+	static public func reduce2K(_ a: TMInt, _ b: TMInt, _ d: UInt) -> TMInt {
+		let r = a
+		let _ = mp_reduce_2k(&r.x, &b.x, mp_digit(d))
+		return r
 	}
 	
 	func hash() -> UInt64 {

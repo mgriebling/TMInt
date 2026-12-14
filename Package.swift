@@ -21,8 +21,8 @@ let package = Package(
     ],
 	dependencies: [
 		// not sure why this needs to be local but it does not like the github repository
-		.package(path: "../libtommath")
-		// .package(url: "", from: "")
+		// .package(path: "../libtommath")
+		.package(url: "https://github.com/mgriebling/libtommath.git", branch: "develop")
 	],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.

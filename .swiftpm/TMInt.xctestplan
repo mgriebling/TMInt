@@ -1,0 +1,41 @@
+{
+  "configurations" : [
+    {
+      "id" : "A490CD6C-E3F2-4615-9FF5-6C711DA6796D",
+      "name" : "Test Scheme Action",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "commandLineArgumentEntries" : [
+      {
+        "argument" : "--no-parallel"
+      },
+      {
+        "argument" : "-c release"
+      }
+    ],
+    "performanceAntipatternCheckerEnabled" : true,
+    "testInteropMode" : "complete"
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "skippedTests" : {
+        "suites" : [
+          {
+            "name" : "Timing"
+          }
+        ]
+      },
+      "target" : {
+        "containerPath" : "container:",
+        "identifier" : "TMIntTests",
+        "name" : "TMIntTests"
+      }
+    }
+  ],
+  "version" : 2
+}
