@@ -21,7 +21,8 @@ let package = Package(
     ],
 	dependencies: [
 		// not sure why this needs to link to a branch - please fix me
-		.package(url: "https://github.com/libtom/libtommath.git", branch: "develop")
+		.package(url: "https://github.com/libtom/libtommath.git", branch: "develop"),
+		.package(url: "https://github.com/apple/swift-docc-plugin", from: "1.3.0")
 	],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
