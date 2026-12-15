@@ -99,6 +99,7 @@ Timing tests are located in `TimingTests.swift`. These are not currently perform
 
 ## Documentation
 *TMInt* documentation is included in the *TMInt.docarchive*, which is readable by *XCode*, *DocC Viewer*, and *Dash*.
+Documentation is online at [TMInt] (https://mgriebling.github.io/TMInt/documentation/tmint).
 
 ## Building and Installing
 Just include the following package in your Swift project `https://github.com/mgriebling/TMInt.git`. The *LibTomMath* library is automatically pulled in from the most recent *development* branch.
