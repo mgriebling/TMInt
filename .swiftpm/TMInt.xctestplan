@@ -22,7 +22,6 @@
   },
   "testTargets" : [
     {
-      "parallelizable" : false,
       "skippedTests" : {
         "suites" : [
           {
