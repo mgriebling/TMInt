@@ -8,7 +8,45 @@
 import Foundation
 import libtommath
 
-extension mp_int {
+extension mp_int: @retroactive Codable {
+	
+	public func encode(to encoder: any Encoder) throws {
+		var container = encoder.container(keyedBy: CodingKeys.self)
+		try container.encode(self.sign.rawValue, forKey: .sign)
+		try container.encode(self.used, forKey: .used)
+		try container.encode(self.alloc, forKey: .alloc)
+		
+		// extract the number
+		var data = [mp_digit]()
+		for i in 0..<Int(used) {
+			data.append(self.dp[i])
+		}
+		try container.encode(data, forKey: .dp)
+	}
+	
+	public init(from decoder: any Decoder) throws {
+		let values = try decoder.container(keyedBy: CodingKeys.self)
+		let signValue = try values.decode(UInt32.self, forKey: .sign)
+		let sign = mp_sign(signValue)
+		let used = try values.decode(Int32.self, forKey: .used)
+		let alloc = try values.decode(Int32.self, forKey: .alloc)
+		let data = try values.decode([mp_digit].self, forKey: .dp)
+		var x = mp_int()
+		let _ = mp_init(&x)   // allocate space for the new number
+		x.used = used
+		x.sign = sign
+		x.alloc = alloc
+		
+		// copy over the data
+		for i in 0..<Int(used) {
+			x.dp[i] = data[i]
+		}
+		self = x
+	}
+	
+	enum CodingKeys: String, CodingKey {
+		case sign, used, alloc, dp
+	}
 	
 	init(int: Int) {
 		self = mp_int()
@@ -16,35 +54,67 @@ extension mp_int {
 	}
 }
 
-final public class TMInt: SignedInteger { // Codable, Sendable TBD
-	/// extended integer storage
+/// A Swift interface to the *LibTomMath* C-based library.  *TMInt* is compliant to the
+/// *SignedInteger* protocol so that it can be used anywhere the standard Swift integer
+/// types are used. Special extensions include prime number algorithms, optimized math
+/// functions, and integer power, log, and root routines.
+final public class TMInt: SignedInteger, Codable { // Sendable TBD
+	/// Extended integer storage for the *mp_int* type that includes a heap-allocated
+	/// extension. By encapsulating this type in a Swift class, memory management is
+	/// taken care of automatically. See _deinit()_.
 	var x = mp_int(int: 0)
 
+	/// Returns *true* iff *self* is equal to 0.
 	var isZero: Bool   { x.used == 0 }
+	
+	/// Returns *true* iff *self* < 0.
 	var isNeg: Bool    { x.sign == MP_NEG }
+	
+	/// Returns *true* iff *self* modulo 2 is equal to 0.
 	var isEven: Bool   { x.used == 0 || (x.dp[0] & 1) == 0 }
+	
+	/// Returns *true* iff *self* modulo 2 is equal to 1.
 	var isOdd: Bool    { !isEven }
+	
+	/// Returns the number of allocated *digits* in self. Note: not all digits may be used.
 	var digits: Int    { Int(x.alloc) }
+	
+	/// Returns an *Int* representation of *self*.  If *self* is too large for an *Int*, the
+	/// least significant bits are returned.
 	var int: Int       { Int(mp_get_i64(&x)) }
+	
+	/// Returns a *UInt* representation of *self*.  If *self* is too large ,the least significant
+	/// bits are returned. Negative numbers are returned in two's complement format.
 	var uint: UInt	   { UInt(mp_get_mag_ul(&x)) }
+	
+	/// Returns a *Double* representation of *self*. If *self* has too many bits to be
+	/// represented by a *Double*, the most significant bits are returned.
 	var double: Double { mp_get_double(&x) }
 	
+	/// Returns *true* iff *self* is a perfect square.
 	var isSquare: Bool {
 		var isSquare: Bool = false
 		let _ = mp_is_square(&x, &isSquare)
 		return isSquare
 	}
 	
+	/// Returns the number of bits contained in a *Digit* of a *TMInt* number.
 	static var bitsPerDigit: Int { Int(MP_DIGIT_BIT) }
+	
+	/// Return a *Digit* mask encompassing all valid bits within a *Digit*.
 	static var digitMask: UInt   { (1<<TMInt.bitsPerDigit) - 1 }
 	
+	/// Initializes a *TMInt* with an *Int*. On all Apple platforms this will be an *Int64*.
 	public init(_ int: Int = 0) { mp_set_i64(&x, Int64(int)) }
+	
+	/// Initializes a *TMInt* with a *UInt*.  On all Apple platforms this will be an *UInt64*.
 	public init(_ uint: UInt)   { mp_set_u64(&x, UInt64(uint)) }
 	
-	/// deallocates internal storage for mp\_int
+	/// Automatically deallocates internal storage for *mp_int* heap memory.
 	deinit { mp_clear(&x) }  // clear allocated memory
 	
 	// MARK: - Hashable compliance
+	/// Hash function for the *TMInt* value.
 	public func hash(into hasher: inout Hasher) {
 		var hvalue: mp_hval = 0
 		let _ = mp_hash(&x, &hvalue)
@@ -52,15 +122,19 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 	}
 	
 	// MARK: - mp_int init
+	/// Initialization of *TMInt* from an *mp_int* value.
 	init(_ s: mp_int) { self.x = s }
 	
 	// MARK: - Numeric & SignedNumeric
+	/// Magnitude of *self*.
 	public var magnitude: TMInt {
 		let b: TMInt = 0
 		let _ = mp_abs(&x, &b.x)
 		return b
 	}
 	
+	/// Initializes the *TMInt* with an integer value which is exactly representable. Returns *nil*
+	/// otherwise.
 	public convenience init?<T: BinaryInteger>(exactly source: T) {
 		guard let exact = Int(exactly: source) else { return nil }
 		self.init(exact)
@@ -168,6 +242,7 @@ final public class TMInt: SignedInteger { // Codable, Sendable TBD
 		self.init(Int(clamping: source))
 	}
 	
+	/// Returns an integer from *lhs* / *rhs*.  Any remainder is discarded.
 	static public func / <T:BinaryInteger> (lhs: TMInt, rhs: T) -> TMInt {
 		let c: TMInt = 0
 		if rhs is Int, rhs.signum() >= 0 {
@@ -255,24 +330,29 @@ extension TMInt {
 		return (bit, limb)
 	}
 	
+	/// Returns *true* iff *b* represents a valid bit in *self*.
 	func isValid(bit b: Int) -> Bool {
 		let limb = b / Int(MP_DIGIT_BIT)
 		guard b >= 0, limb >= 0, limb < x.alloc else { return false }
 		return true
 	}
 	
+	/// Returns the *b*th bit of *self* where *true* represents a set bit and *false* represents
+	/// a cleared bit.
 	func get(bit b: Int) -> Bool {
 		guard isValid(bit: b) else { return false }
 		let (bit, limb) = getBitLimb(b)
 		return x.dp[limb] & bit != 0
 	}
 	
+	/// Sets the *b*th bit of *self*.
 	func set(bit b: Int) {
 		guard isValid(bit: b) else { return }
 		let (bit, limb) = getBitLimb(b)
 		x.dp[limb] |= bit
 	}
 	
+	/// Toggles the *b*th bit of *self*.
 	func toggle(bit b: Int) {
 		guard isValid(bit: b) else { return }
 		let (bit, limb) = getBitLimb(b)
@@ -280,9 +360,39 @@ extension TMInt {
 	}
 }
 
+// MARK: - Operations on this TMInt instance
+extension TMInt {
+	
+	/// Returns *self* + *b*
+	public func add<T: SignedInteger>(b: T) -> TMInt { self + b }
+	
+	/// Returns *self* − *b*
+	public func sub<T: SignedInteger>(b: T) -> TMInt { self - b }
+	
+	/// Returns *self* × *b*
+	public func mul<T: SignedInteger>(b: T) -> TMInt { self * b }
+	
+	/// Returns *self* / *b*
+	public func div<T: SignedInteger>(b: T) -> TMInt { self / b }
+	
+	/// Returns *self* and *b*
+	public func and(b: TMInt) -> TMInt { self & b }
+	
+	/// Returns *self* or *b*
+	public func or(b: TMInt) -> TMInt { self | b }
+	
+	/// Returns *self* xor *b*
+	public func xor(b: TMInt) -> TMInt { self ^ b }
+	
+	/// Returns 1's complement of *self*
+	public func complement() -> TMInt { ~self }
+	
+}
+
 // MARK: - Utility Functions
 extension TMInt {
 	
+	/// Return *lhs* / *digit*.
 	static func divDigit (lhs: inout TMInt, digit: Int) {
 		var r = mp_int(int: 0)
 		var d = mp_digit(0)
@@ -290,37 +400,42 @@ extension TMInt {
 		lhs.x = r
 	}
 	
+	/// Returns *lhs* to the *digit* power.
 	static func powDigit(lhs: TMInt, digit: Int) -> TMInt {
 		let r = TMInt(0)
 		let _ = mp_expt_n(&lhs.x, Int32(digit), &r.x)
 		return r
 	}
 	
+	/// Returns 2ᵇ.
 	static func pow2(b: Int) -> TMInt {
 		let r = TMInt(0)
 		let _ = mp_2expt(&r.x, Int32(b))
 		return r
 	}
 	
+	/// Returns log(*lhs*) with base *digit*.
 	static func logDigit(lhs: TMInt, digit: Int) -> Int {
 		var r = Int32(0)
 		let _ = mp_log_n(&lhs.x, Int32(digit), &r)
 		return Int(r)
 	}
 	
+	/// *lhs* += *digit*
 	static func addDigit(lhs: inout TMInt, digit: Int) {
 		var r = mp_int(int: 0)
 		let _ = mp_add_d(&lhs.x, mp_digit(digit), &r)
 		lhs.x = r
 	}
 	
-	/// returns a * 2 ** b
+	/// Returns *a* × 2ᵇ
 	static func mulpow2(a: TMInt, b: Int) -> TMInt {
 		let r = TMInt(0)
 		let _ = mp_mul_2d(&a.x, Int32(b), &r.x)
 		return r
 	}
 	
+	/// Returns the number of characters required to represent *a* as a base *radix* number.
 	static func radixSize(a: TMInt, radix: Int) -> Int {
 		var size = 0
 		let _ = mp_radix_size(&a.x, Int32(radix), &size)
@@ -331,12 +446,14 @@ extension TMInt {
 // MARK: - Math Functions
 extension TMInt {
 	
+	/// Returns the √*x*.
 	static public func sqrt(_ x: TMInt) -> TMInt {
 		let b: TMInt = 0
 		let _ = mp_sqrt(&x.x, &b.x)   // square root
 		return b
 	}
 	
+	/// Returns the  ⁿ√*x*.
 	static public func root(_ x: TMInt, n: Int) -> TMInt? {
 		let b: TMInt = 0
 		if mp_root_n(&x.x, Int32(n), &b.x) == MP_OKAY {   // nth root
@@ -345,6 +462,7 @@ extension TMInt {
 		return nil
 	}
 	
+	/// Returns the  ∛*x*.
 	static public func cbrt(_ x: TMInt) -> TMInt? { root(x, n: 3) }
 	
 	static public func pow<T:BinaryInteger>(_ x: TMInt, y: T) -> TMInt {
@@ -506,8 +624,18 @@ extension TMInt: CustomStringConvertible {
 	}
 }
 
+//extension TMInt: Codable {
+//	
+//	public func encode(to encoder: any Encoder) throws {
+//		
+//	}
+//	
+//	public convenience init(from decoder: any Decoder) throws {
+//		
+//	}
+//}
+
 extension String {
-	
 	/// overrides the default radix String conversions -- just to be consistent
 	init(_ value: TMInt, radix: Int = 10, uppercase: Bool = true) {
 		self = value.toString(with: radix, uppercase: uppercase)
