@@ -3,6 +3,10 @@ name: Deploy DocC to GitHub Pages
 on:
   push:
     branches: ["main"]
+    paths:
+      - "Sources/**"
+      - "Package.swift"
+      - "Package.resolved"
   workflow_dispatch:
 
 permissions:
