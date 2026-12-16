@@ -24,7 +24,7 @@ jobs:
       - name: Generate DocC static site
         run: |
           swift package --allow-writing-to-directory ./docs \
-            generate-documentation --target tmint \
+            generate-documentation --target TMInt \
             --disable-indexing \
             --transform-for-static-hosting \
             --hosting-base-path ${{ github.event.repository.name }} \
