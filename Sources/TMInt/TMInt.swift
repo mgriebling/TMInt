@@ -386,11 +386,32 @@ extension TMInt {
 	/// Returns *self* + *b*
 	public func add<T: SignedInteger>(b: T) -> TMInt { self + b }
 	
+	/// Returns (*self* + *b*) mod  *c*
+	public func add(b: TMInt, c: TMInt) -> TMInt {
+		let d = TMInt(0)
+		let _ = mp_addmod(&x, &b.x, &c.x, &d.x)
+		return d
+	}
+	
 	/// Returns *self* − *b*
 	public func sub<T: SignedInteger>(b: T) -> TMInt { self - b }
 	
+	/// Returns (*self* - *b*) mod  *c*
+	public func sub(b: TMInt, c: TMInt) -> TMInt {
+		let d = TMInt(0)
+		let _ = mp_submod(&x, &b.x, &c.x, &d.x)
+		return d
+	}
+	
 	/// Returns *self* × *b*
 	public func mul<T: SignedInteger>(b: T) -> TMInt { self * b }
+	
+	/// Returns (*self* - *b*) mod  *c*
+	public func mul(b: TMInt, c: TMInt) -> TMInt {
+		let d = TMInt(0)
+		let _ = mp_mulmod(&x, &b.x, &c.x, &d.x)
+		return d
+	}
 	
 	/// Returns integer result of *self* / *b*, ignoring the remainder.
 	public func div<T: SignedInteger>(b: T) -> TMInt { self / b }
@@ -413,7 +434,7 @@ extension TMInt {
 	/// Similar to C's posfix operator *++* or Swift's *+=* operator. *self* is modified.
 	/// - Parameters:
 	/// - Parameter a: Optional increment amount. Defaults to 1.
-	public func inc <T:SignedInteger> (by a: T = 1) {
+	public func inc <T:SignedInteger> (by a: T = Int(1)) {
 		var r = mp_int(int: 0)
 		let _ = mp_add_d(&x, mp_digit(a), &r)
 		x = r
@@ -422,7 +443,7 @@ extension TMInt {
 	/// Similar to C's posfix operator *--* or Swift's *-=* operator. *self* is modified.
 	/// - Parameters:
 	/// - Parameter a: Optional decrement amount. Defaults to 1.
-	public func dec <T:SignedInteger> (by a: T = 1) {
+	public func dec <T:SignedInteger> (by a: T = Int(1)) {
 		var r = mp_int(int: 0)
 		let _ = mp_sub_d(&x, mp_digit(a), &r)
 		x = r
@@ -432,12 +453,20 @@ extension TMInt {
 // MARK: - Utility Functions
 extension TMInt {
 	
+	/// Returns *lhs* divided by *digit*, ignoring any remainder.
+	static func divDigit (lhs: inout TMInt, digit: Int) {
+		var r = mp_int(int: 0)
+		var d = mp_digit(0)
+		let _ = mp_div_d(&lhs.x, mp_digit(digit), &r, &d)
+		lhs.x = r
+	}
+	
 	/// This will multiply *a* by *2ᵇ* and return the result. If the value of *b* is less than or equal
 	/// to zero the function will return *a* without performing any further actions. The multiplication
 	/// itself is implemented as a right-shift operation of *a* by *b* bits.
 	/// - Parameters:
-	/// - Parameter a: Calculate the square root of this number.
-	/// - Parameter b: Calculate the square root of this number.
+	/// - Parameter a: Number to multiply by the power.
+	/// - Parameter b: Calculate two to the power of *b*.
 	/// - Returns: The result and zero for errors.
 	static public func mulpow2 <T:SignedInteger>(a: TMInt, b: T) -> TMInt {
 		let r = TMInt(0)
@@ -579,8 +608,8 @@ extension TMInt {
 		public init(rawValue: Int) { self.rawValue = rawValue }
 		
 		static public let none = PrimeFlags([])
-		static public let bbs  = PrimeFlags(rawValue: 0x1)	// Make the prime congruent to 3 modulo 4
-		static public let safe = PrimeFlags(rawValue: 0x2) // Make a prime such that (p-1)/2 == prime
+		static public let bbs  = PrimeFlags(rawValue: 0x1)
+		static public let safe = PrimeFlags(rawValue: 0x2) 
 		static public let msb2 = PrimeFlags(rawValue: 0x8)
 	}
 	
@@ -598,6 +627,19 @@ extension TMInt {
 		Int(mp_prime_rabin_miller_trials(Int32(size)))
 	}
 	
+	/// Performs a Miller-Rabin test to the base *b* of *a*. This test is much stronger than the
+	/// Fermat test and is very hard to fool (besides with Carmichael numbers). If *a* passes the
+	/// test (therefore is probably prime) and returns *true*; otherwise returns *false*.
+	/// - Parameters:
+	/// - Parameter a: number to test for primality.
+	/// - Parameter b: base to use for testing.
+	/// - Returns: *true* iff *a* is probably prime.
+	static public func primeMillerRabin(a: TMInt, b: TMInt) -> Bool {
+		var result = false
+		let _ = mp_prime_miller_rabin(&a.x, &b.x, &result)
+		return result
+	}
+	
 	/// This will perform a trial division followed by two rounds of Miller-Rabin with bases 2 and 3
 	/// and a Lucas-Selfridge test. If *t* is set to a positive value *t* additional rounds of the
 	/// Miller-Rabin test with random bases will be performed to allow for Fips 186.4 (vid. p. 126ff)
@@ -608,7 +650,7 @@ extension TMInt {
 	/// If *t* is set to a negative value, the test will run the deterministic Miller-Rabin test for the primes
 	/// up to 3317044064679887385961981. That limit has to be checked by the caller.
 	/// - Parameters:
-	/// - Parameter a: The number to test for primeness.
+	/// - Parameter a: The number to test for primality.
 	/// - Parameter t: Number of iterations to test.
 	/// - Returns: If *a* passes all of the tests, return *true*, otherwise *false*. If the prime
 	/// 		   tests fail, a *nil* is returned.
@@ -620,13 +662,26 @@ extension TMInt {
 		return nil
 	}
 	
+	/// Performs a Fermat primality test to the base *b*. That is it computes *ba mod a* and
+	/// tests whether the value is equal to *b* or not. If the values are equal then *a* is probably
+	/// prime and result is set to *true*. Otherwise result is set to *false*.
+	/// - Parameters:
+	/// - Parameter a: number to test for primality.
+	/// - Parameter b: base to use for testing.
+	/// - Returns: *true* iff *a* is probably prime.
+	static public func primeFermat(_ a: TMInt, b: TMInt) -> Bool {
+		var res = false
+		let _ = mp_prime_fermat(&a.x, &b.x, &res)
+		return res
+	}
+	
 	/// Performs the variant of the Frobenius test as described by Paul Underwood on *n*.
 	/// This reducec the set of available pseudoprimes by a very small amount: tests with large
 	/// datasets (more than 1010 numbers, both randomly chosen and sequences of odd numbers
 	/// with a random start point) found only 31 (thirty-one) numbers with *n* > 120 and none at
 	/// all with just an additional simple check for divisors d<28.
 	/// - Parameters:
-	/// - Parameter n: number to test for primeness.
+	/// - Parameter n: number to test for primality.
 	/// - Returns: *nil* if the number of iterations is exhausted, assumes a composite as the
 	/// input and returns *true* or *false* accordingly.
 	static public func primeFrobeniusUnderwood(_ n: TMInt) -> Bool? {
@@ -640,7 +695,7 @@ extension TMInt {
 	/// Performs a strong Lucas-Selfridge test. The strong Lucas-Selfridge test together with the
 	/// Rabin-Miler test with bases 2 and 3 resemble the BPSW test.
 	/// - Parameters:
-	/// - Parameter n: number to test for primeness.
+	/// - Parameter n: number to test for primality.
 	/// - Returns: *nil* if the number of iterations is exhausted, assumes a composite as the
 	/// input and returns *true* or *false* accordingly.
 	static public func primeStrongLucasSelfridge(_ n: TMInt) -> Bool? {
@@ -656,7 +711,7 @@ extension TMInt {
 	///
 	/// - Parameters:
 	/// - Parameter a: Find the next prime after this number according to the *bbs* argument.
-	/// - Parameter t: The number of iterations to check for primeness.
+	/// - Parameter t: The number of iterations to check for primality.
 	/// - Parameter bbs: Set *bbs* style to one if you want only the next prime congruent  to
 	///  3 mod 4; otherwise set it to zero to find any next prime.
 	/// - Returns: The next prime number after *a* or *nil* in case of errors.
@@ -737,27 +792,84 @@ extension TMInt {
 		return rand(n: n, using: &r)
 	}
 	
-	static public func reduceIs2K(_ a: TMInt) -> Bool {
-		mp_reduce_is_2k(&a.x)
-	}
-	
-	static public func reduce2KSetup(_ a: TMInt) -> UInt {
+	/// Computes and returns the *d* value for the given moduli *a*.
+	/// - Parameters:
+	/// - Parameter a: Number to be reduced by
+	/// - Returns: The calculated *d* value to be used in ``reduce2K(_:_:_:)``.
+	static public func reduce2KSetup(_ a: TMInt) -> Int {
 		var tmp: mp_digit = 0
 		let _ = mp_reduce_2k_setup(&a.x, &tmp)
-		return UInt(tmp)
+		return Int(tmp)
 	}
 	
-	static public func reduce2K(_ a: TMInt, _ b: TMInt, _ d: UInt) -> TMInt {
-		let r = a
-		let _ = mp_reduce_2k(&r.x, &b.x, mp_digit(d))
-		return r
+	/// This will reduce *a* in place modulo *n* with the pre–computed value *d*.  This routine
+	/// is slower than ``reduce`` but faster for most moduli sizes than the Montgomery reduction.
+	/// - Parameters:
+	/// - Parameter a: Number to be reduced by
+	/// - Parameter n: Modulo used for the reduction
+	/// - Parameter d: Precalculated reduction value
+	/// - Returns: The reduced number *a*.
+	static public func reduce2K(_ a: inout TMInt, _ n: TMInt, _ d: Int) {
+		let _ = mp_reduce_2k(&a.x, &n.x, mp_digit(d))
 	}
 	
-	func hash() -> UInt64 {
+	/// Given a modulus in *b* this produces the required *µ* value in *a*. For any given modulus
+	/// this only has to be computed once.
+	/// - Parameters:
+	/// - Parameter a: Returns the computed *µ* value.
+	/// - Parameter b: Modulus used for the reduction
+	static public func reduceSetup(_ a: inout TMInt, b: TMInt) {
+		let _ = mp_reduce_setup(&a.x, &b.x)
+	}
+	
+	/// This will reduce *a* in place modulo *b* with the precomputed *µ* value in *c*, where
+	/// *a* must be in the range 0 ≤ *a* \< b².
+	/// - Parameters:
+	/// - Parameter a: Number to be reduced, in place.
+	/// - Parameter b: Modulus used for the reduction.
+	/// - Parameter c: Precomputed *µ* value to be used for the reduction of *a*
+	static public func reduce(_ a: inout TMInt, b: TMInt, c: TMInt) {
+		let _ = mp_reduce(&a.x, &b.x, &c.x)
+	}
+	
+	/// Creates a hash value for *self*.
+	public func hash() -> UInt64 {
 		var h: mp_hval = 0
 		let _ = mp_hash(&x, &h)
 		return h
 	}
+}
+
+// MARK: - Algebraic Functions
+extension TMInt {
+	
+	/// This finds the triple *u1/u2/u3* using the Extended Euclidean algorithm such that the
+	/// following equation holds: *a·u1 + b·u2 = u3*.
+	static public func extEuclid(a: TMInt, b: TMInt, u1: inout TMInt, u2: inout TMInt, u3: inout TMInt) {
+		let _ = mp_exteuclid(&a.x, &b.x, &u1.x, &u2.x, &u3.x)
+	}
+	
+	/// This returns the greatest common divisor of *a* and *b*.
+	static public func gcd(a: TMInt, b: TMInt) -> TMInt {
+		let c = TMInt(0)
+		let _ = mp_gcd(&a.x, &b.x, &c.x)
+		return c
+	}
+	
+	/// This returns the least common multiple of *a* and *b*.
+	static public func lcm(a: TMInt, b: TMInt) -> TMInt {
+		let c = TMInt(0)
+		let _ = mp_lcm(&a.x, &b.x, &c.x)
+		return c
+	}
+	
+	/// This returns Jacoby symbol for all of *a* and *p*.
+	static public func kronecker(a: TMInt, p: TMInt) -> Int {
+		var c: Int32 = 0
+		let _ = mp_kronecker(&a.x, &p.x, &c)
+		return Int(c)
+	}
+	
 }
 
 extension TMInt: CustomStringConvertible {
@@ -778,17 +890,6 @@ extension TMInt: CustomStringConvertible {
 		return s
 	}
 }
-
-//extension TMInt: Codable {
-//	
-//	public func encode(to encoder: any Encoder) throws {
-//		
-//	}
-//	
-//	public convenience init(from decoder: any Decoder) throws {
-//		
-//	}
-//}
 
 extension String {
 	/// overrides the default radix String conversions -- just to be consistent

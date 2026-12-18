@@ -13,7 +13,7 @@ struct FunctionTests {
 		let d = TMInt(n1)
 		
 		print("d = \(d), words = \(d.words)")
-		let b = TMInt.sqrt(a)
+		let b = TMInt.sqrt(a)!
 		let c = a + d
 		print("\(a) + \(d) = \(c)")
 		#expect(c == (n1 + n2))
@@ -94,15 +94,15 @@ struct FunctionTests {
 		a = 42; b = 1
 		b = -b
 		var c: TMInt = 1
-		var d = TMInt.pow(a, y: b, mod: c)
+		var d = TMInt.pow(a, x: b, p: c)
 		#expect(d == 0)
 		
 		c = 7
-		#expect(TMInt.pow(a, y: b, mod: c) == nil)
+		#expect(TMInt.pow(a, x: b, p: c) == nil)
 		
 		/* Check if exptmod(n, 0, 1) == 1 */
 		b = 0
-		d = TMInt.pow(a, y: b, mod: c)
+		d = TMInt.pow(a, x: b, p: c)
 		#expect(d == 1)
 		
 		#expect(a.isEven != a.isOdd)
@@ -135,7 +135,7 @@ struct FunctionTests {
 	@Test func sqrtTests() async throws {
 		for _ in 0..<1000 {
 			let n = Int.random(in: 1...16)
-			let a = TMInt.rand(digits: n)
+			let a = TMInt.rand(n: n)
 			let b = TMInt.sqrt(a)
 			let c = TMInt.root(a, n: 2)
 			#expect(b == c)
@@ -153,7 +153,7 @@ struct FunctionTests {
 		for _ in 0..<1000 {
 			/* test isSquare for false negatives */
 			let n = Int.random(in: 0...7) + 1
-			var a = TMInt.rand(digits: n)
+			var a = TMInt.rand(n: n)
 			a = a * a
 			#expect(a.isSquare)
 			
@@ -191,7 +191,7 @@ struct FunctionTests {
 		
 		var genOnes = GenOnes()
 		for n in 1..<1024 {
-			var a = TMInt.rand(digits: n, using: &genOnes)
+			var a = TMInt.rand(n: n, using: &genOnes)
 			a += 1
 			let b = a >> (n * TMInt.bitsPerDigit)
 			#expect(b == 1)
@@ -309,7 +309,7 @@ struct FunctionTests {
 		let a = TMInt(a_, radix: 16)
 		let b = TMInt(b_, radix: 16)
 		let c = TMInt(should_, radix: 16)
-		let d = TMInt.invMod(a, mod: b)
+		let d = TMInt.invMod(a, b: b)
 		#expect(c == d)
 		
 		/* Some small general tests https://github.com/libtom/libtommath/issues/534 */
@@ -317,7 +317,7 @@ struct FunctionTests {
 			for j in -10..<11 {
 				let a = TMInt(i)
 				let b = TMInt(j)
-				let c = TMInt.invMod(a, mod: b)
+				let c = TMInt.invMod(a, b: b)
 				let r = results[i+10][j+10]
 				if let c {
 					#expect(c == r)
@@ -363,7 +363,7 @@ struct FunctionTests {
 		for i in 0..<sqrtmod.count {
 			let p = TMInt(sqrtmod[i].p)
 			let n = TMInt(sqrtmod[i].n)
-			if let c = TMInt.sqrtModPrime(n, mod: p) {
+			if let c = TMInt.sqrtModPrime(n, p: p) {
 				#expect(c == sqrtmod[i].r)
 			} else {
 				#expect(Bool(false), "Invalid result")
@@ -371,8 +371,8 @@ struct FunctionTests {
 		}
 		
 		/* Check handling of wrong input */
-		#expect(TMInt.sqrtModPrime(2, mod: 25) == nil)
-		#expect(TMInt.sqrtModPrime(45, mod: 3) == nil)
+		#expect(TMInt.sqrtModPrime(2, p: 25) == nil)
+		#expect(TMInt.sqrtModPrime(45, p: 3) == nil)
 	}
 	
 	@Test func readRadixTests() async throws {
@@ -434,7 +434,7 @@ struct FunctionTests {
 				#expect(a.bitWidth == ix)
 				
 				/* let's see if it's really a safe prime */
-				let b = (a - 1) / 2
+				let b: TMInt = (a - 1) / 2
 				if let ok = TMInt.isPrime(b, t: TMInt.primeRabinMillerTrials(size: b.bitWidth)) {
 					#expect(ok)
 					let fu = TMInt.primeFrobeniusUnderwood(b)
@@ -556,14 +556,14 @@ struct FunctionTests {
 		}
 		
 		var a = TMInt(42)
-		#expect(TMInt.log(a, base: 0) == nil)
-		#expect(TMInt.log(a, base: 1) == nil)
-		#expect(TMInt.log(0, base: 2) == nil)
-		#expect(TMInt.log(0, base: 3) == nil)
+		#expect(TMInt.log(a, b: 0) == nil)
+		#expect(TMInt.log(a, b: 1) == nil)
+		#expect(TMInt.log(0, b: 2) == nil)
+		#expect(TMInt.log(0, b: 3) == nil)
 		
 		for base in 2...3 {
 			for d in 1..<4 {
-				#expect(TMInt.logDigit(lhs: TMInt(d), digit: base) == (d < base ? 0 : 1))
+				#expect(TMInt.log(TMInt(d), b: base) == (d < base ? 0 : 1))
 			}
 		}
 		
@@ -572,10 +572,10 @@ struct FunctionTests {
 		 The range of bases tested allows to check with
 		 radix_size.
 		 */
-		a = TMInt.rand(digits: 10)
+		a = TMInt.rand(n: 10)
 		var size = 0
 		for base in 2..<65 {
-			let lb = TMInt.logDigit(lhs: a, digit: base)
+			let lb = TMInt.log(a, b: base)
 			s_rs(a, base, &size)
 			size -= 2
 			#expect(lb == size)
@@ -589,10 +589,10 @@ struct FunctionTests {
 		 */
 		for base in 2..<65 {
 			a = TMInt(base)
-			a = TMInt.powDigit(lhs: a, digit: 23)
+			a = TMInt.pow(a, b: 23)!
 			a -= 10
 			for _ in 0..<20 {
-				let lb = TMInt.logDigit(lhs: a, digit: base)
+				let lb = TMInt.log(a, b: base)
 				s_rs(a, base, &size)
 				size -= 2
 				#expect(lb == size)
@@ -604,9 +604,9 @@ struct FunctionTests {
 		 number = (UINT32_MAX/2)*UINT32_MAX^10  */
 		let max = Int(Int32.max) // FIXME: to support larger maximums like Int.max
 		a = TMInt(max)
-		a = TMInt.powDigit(lhs: a, digit: 10)
-		TMInt.addDigit(lhs: &a, digit: max/2)
-		let lb = TMInt.logDigit(lhs: a, digit: max)
+		a = TMInt.pow(a, b: 10)! + max/2
+		// TMInt.add(lhs: a, digit: max/2)
+		let lb = TMInt.log(a, b: max)
 		#expect(lb == 10)
 	}
 	
@@ -619,16 +619,16 @@ struct FunctionTests {
 		for i in 2..<10 {
 			let a = TMInt(i)
 			for j in 2..<(i/2)+1 {
-				var bn = TMInt.powDigit(lhs: a, digit: j)
+				var bn = TMInt.pow(a, b: j)!
 				
 				/* i^j a perfect power */
-				let lb = TMInt.log(bn, base: a)!
-				let t = TMInt.powDigit(lhs: a, digit: lb)
+				let lb = TMInt.log(bn, b: a)!
+				let t = TMInt.pow(a, b: lb)
 				#expect(t == bn)
 				
 				// -1 + i^j
 				bn -= 1
-				let lb2 = TMInt.log(bn, base: a)!
+				let lb2 = TMInt.log(bn, b: a)!
 				#expect(lb == (lb2+1))
 			}
 		}
@@ -638,14 +638,14 @@ struct FunctionTests {
 			var a = TMInt(0)
 			var base = TMInt(0)
 			repeat {
-				a = TMInt.rand(digits: i)
+				a = TMInt.rand(n: i)
 			} while a < 2
 			for j in 1..<(i/2)+1 {
 				repeat {
-					base = TMInt.rand(digits: j)
+					base = TMInt.rand(n: j)
 				} while base < 2
-				let lb = TMInt.log(a, base: base)
-				var bn = TMInt.powDigit(lhs: base, digit: lb!)
+				let lb = TMInt.log(a, b: base)!
+				var bn = TMInt.pow(base, b: lb)!
 				
 				/* "bn" must be smaller than or equal to "a" at this point. */
 				#expect(bn <= a)
@@ -658,53 +658,53 @@ struct FunctionTests {
 		}
 	}
 	
-	@Test func incrTests() async throws {
+	@Test func incTests() async throws {
 		let mask = (1<<TMInt.bitsPerDigit) - 1
 		
 		/* Does it increment inside the limits of a MP_xBIT limb? */
 		var a = TMInt(mask/2)
-		a += 1
+		a.inc()
 		#expect(a == (mask/2+1))
 		
 		/* Does it increment outside of the limits of a MP_xBIT limb? */
 		a = TMInt(mask)
 		var b = TMInt(mask)
-		a += 1
+		a.inc()
 		b = b + 1
 		#expect(a == b)
 		
 		/* Does it increment from -1 to 0? */
 		a = -1
-		a += 1
+		a.inc()
 		#expect(a == 0)
 		
 		/* Does it increment from -(MP_MASK + 1) to -MP_MASK? */
 		a = TMInt(mask)
-		a += 1
+		a.inc()
 		a.negate()
-		a += 1
+		a.inc()
 		#expect(a.isNeg)
 		
 		#expect(a.magnitude == mask)
 	}
 	
-	@Test func decrTests() async throws {
+	@Test func decTests() async throws {
 		let mask = (1<<TMInt.bitsPerDigit) - 1
 		
 		/* Does it decrement inside the limits of a MP_xBIT limb? */
 		var a = TMInt(mask/2)
-		a -= 1
+		a.dec()
 		#expect(a == (mask/2-1))
 		
 		/* Does it decrement outside of the limits of a MP_xBIT limb? */
 		a = TMInt(mask)
 		a = a + 1
-		a -= 1
+		a.dec()
 		#expect(a == mask)
 		
 		/* Does it decrement from 0 to -1? */
 		a = 0
-		a -= 1
+		a.dec()
 		#expect(a.isNeg)
 		
 		/* Does it decrement from -MP_MASK to -(MP_MASK+1)? */
@@ -713,7 +713,7 @@ struct FunctionTests {
 		var b = TMInt(mask)
 		b.negate()
 		b = b - 1
-		a -= 1
+		a.dec()
 		#expect(a == b)
 	}
 	
@@ -924,7 +924,7 @@ struct FunctionTests {
 		
 		/* (root^base)^(1/(base + 1)) with small root */
 		a = 2
-		a = TMInt.pow(a, y: 48)
+		a = TMInt.pow(a, b: 48)!
 		c = TMInt.root(a, n: 49)
 		#expect(c == 1)
 	}
@@ -943,7 +943,7 @@ struct FunctionTests {
 		
 		/* number to result in a different size for every base: 67^(4 * 67) */
 		var a = TMInt(67)
-		a = TMInt.powDigit(lhs: a, digit: 268)
+		a = TMInt.pow(a, b: 268)!
 		
 		for radix in 2..<65 {
 			var size = TMInt.radixSize(a: a, radix: radix)
