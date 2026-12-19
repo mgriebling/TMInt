@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import TMInt
 
@@ -198,6 +199,50 @@ struct FunctionTests {
 		}
 	}
 	
+	@Test func kroneckerTests() async throws {
+		struct Kronecker {
+			let n: Int
+			let c: [Int]
+		}
+		let k: [Kronecker] = [	/*-10, -9, -8, -7,-6, -5, -4, -3, -2, -1, 0, 1,  2,  3, 4,  5,  6,  7,  8, 9, 10*/
+			Kronecker(n: -10, c: [  0, -1,  0, -1, 0,  0,  0,  1,  0, -1, 0, 1,  0, -1, 0,  0,  0,  1,  0, 1,  0]),
+			Kronecker(n:  -9, c: [ -1,  0, -1,  1, 0, -1, -1,  0, -1, -1, 0, 1,  1,  0, 1,  1,  0, -1,  1, 0,  1]),
+			Kronecker(n:  -8, c: [  0, -1,  0,  1, 0,  1,  0, -1,  0, -1, 0, 1,  0,  1, 0, -1,  0, -1,  0, 1,  0]),
+			Kronecker(n:  -7, c: [  1, -1, -1,  0, 1,  1, -1,  1, -1, -1, 0, 1,  1, -1, 1, -1, -1,  0,  1, 1, -1]),
+			Kronecker(n:  -6, c: [  0,  0,  0, -1, 0, -1,  0,  0,  0, -1, 0, 1,  0,  0, 0,  1,  0,  1,  0, 0,  0]),
+			Kronecker(n:  -5, c: [  0, -1,  1, -1, 1,  0, -1, -1,  1, -1, 0, 1, -1,  1, 1,  0, -1,  1, -1, 1,  0]),
+			Kronecker(n:  -4, c: [  0, -1,  0,  1, 0, -1,  0,  1,  0, -1, 0, 1,  0, -1, 0,  1,  0, -1,  0, 1,  0]),
+			Kronecker(n:  -3, c: [ -1,  0,  1, -1, 0,  1, -1,  0,  1, -1, 0, 1, -1,  0, 1, -1,  0,  1, -1, 0,  1]),
+			Kronecker(n:  -2, c: [  0, -1,  0,  1, 0,  1,  0, -1,  0, -1, 0, 1,  0,  1, 0, -1,  0, -1,  0, 1,  0]),
+			Kronecker(n:  -1, c: [ -1, -1, -1,  1, 1, -1, -1,  1, -1, -1, 1, 1,  1, -1, 1,  1, -1, -1,  1, 1,  1]),
+			Kronecker(n:   0, c: [  0,  0,  0,  0, 0,  0,  0,  0,  0,  1, 0, 1,  0,  0, 0,  0,  0,  0,  0, 0,  0]),
+			Kronecker(n:   1, c: [  1,  1,  1,  1, 1,  1,  1,  1,  1,  1, 1, 1,  1,  1, 1,  1,  1,  1,  1, 1,  1]),
+			Kronecker(n:   2, c: [  0,  1,  0,  1, 0, -1,  0, -1,  0,  1, 0, 1,  0, -1, 0, -1,  0,  1,  0, 1,  0]),
+			Kronecker(n:   3, c: [  1,  0, -1, -1, 0, -1,  1,  0, -1,  1, 0, 1, -1,  0, 1, -1,  0, -1, -1, 0,  1]),
+			Kronecker(n:   4, c: [  0,  1,  0,  1, 0,  1,  0,  1,  0,  1, 0, 1,  0,  1, 0,  1,  0,  1,  0, 1,  0]),
+			Kronecker(n:   5, c: [  0,  1, -1, -1, 1,  0,  1, -1, -1,  1, 0, 1, -1, -1, 1,  0,  1, -1, -1, 1,  0]),
+			Kronecker(n:   6, c: [  0,  0,  0, -1, 0,  1,  0,  0,  0,  1, 0, 1,  0,  0, 0,  1,  0, -1,  0, 0,  0]),
+			Kronecker(n:   7, c: [ -1,  1,  1,  0, 1, -1,  1,  1,  1,  1, 0, 1,  1,  1, 1, -1,  1,  0,  1, 1, -1]),
+			Kronecker(n:   8, c: [  0,  1,  0,  1, 0, -1,  0, -1,  0,  1, 0, 1,  0, -1, 0, -1,  0,  1,  0, 1,  0]),
+			Kronecker(n:   9, c: [  1,  0,  1,  1, 0,  1,  1,  0,  1,  1, 0, 1,  1,  0, 1,  1,  0,  1,  1, 0,  1]),
+			Kronecker(n:  10, c: [  0,  1,  0, -1, 0,  0,  0,  1,  0,  1, 0, 1,  0,  1, 0,  0,  0, -1,  0, 1,  0])
+		]
+		
+		var a = TMInt(0)
+		var b = TMInt(1)
+		let i = TMInt.kronecker(a: a, p: b)
+		#expect(i == 1)
+		
+		for cnt in 0..<k.count {
+			a = TMInt(k[cnt].n)
+			for m in -10...10 {
+				b = TMInt(m)
+				let i = TMInt.kronecker(a: a, p: b)
+				#expect(i == k[cnt].c[m+10])
+			}
+		}
+	}
+	
 	@Test func complementTests() async throws {
 		for _ in 0..<1000 {
 			var l = Int.random(in: Int.min...Int.max)
@@ -328,6 +373,20 @@ struct FunctionTests {
 		}
 	}
 	
+	@Test func getUIntTests() async throws {
+		for i in 0..<UInt.bitWidth-1 {
+			var t = (UInt(1) << (i+1)) - 1
+			if t == 0 { t = ~0 }
+			// print(" t = 0x\(String(t, radix: 16)), i = \(i)")
+			repeat {
+				let a = TMInt(t)
+				let s = a.uint
+				#expect(s == t)
+				t <<= 1
+			} while t != 0
+		}
+	}
+	
 	@Test func doubleTests() async throws {
 		let zero = 0.0
 		
@@ -409,6 +468,46 @@ struct FunctionTests {
 				#expect(Bool(false), "Invalid arguments!")
 			}
 		}
+	}
+	
+	@Test func drReduceTests() async throws {
+		// Test the DR reduction
+		for cnt in 2..<32 {
+			let a = TMInt(0)
+			a.grow(to: cnt)
+			a.zero()
+			for ix in 1..<cnt {
+				a.x.dp[ix] = UInt64(TMInt.digitMask)
+			}
+			a.x.used = Int32(cnt)
+			a.x.dp[0] = 3
+			
+			var b = TMInt.rand(n: cnt-1)
+			var c = b
+			
+			var rr = 0
+			repeat {
+				b *= b		// square b
+				b.inc()		// + 1
+				c = b
+				b %= a
+				let mp = TMInt.drSetup(a)
+				TMInt.drReduce(&c, b: a, mp: mp)
+				#expect(b == c)
+				rr += 1
+			} while rr < 500
+		}
+	}
+	
+	@Test func codableTest() async throws {
+		// Round-trip testing
+		let s: TMInt = "12345678901234567890123456789012345678901234567890"
+		let a: TMInt =  12345678901234567890123456789012345678901234567890
+		#expect(a == s)
+		let encodedA = try JSONEncoder().encode(a)
+		let decoded = try JSONDecoder().decode(TMInt.self, from: encodedA)
+		// print("a = \(a), decoded = \(decoded)")
+		#expect(decoded == a)
 	}
 	
 	@Test func isPrimeTests() async throws {
@@ -497,7 +596,17 @@ struct FunctionTests {
 	}
 	
 	@Test func montgomeryReduceTests() async throws {
-		// TBD
+		// FIXME: Implement Montgomery interface
+//		for i in 1...10 {
+//			var digits = i
+//			if i == 10 { digits = 1000 }
+//			for n in 0..<1000 {
+//				let a = TMInt.rand(n: i)
+//				a.x.dp[0] |= 1
+//				
+//				// see if R is correct
+//			}
+//		}
 	}
 	
 	@Test func reduce2KTests() async throws {

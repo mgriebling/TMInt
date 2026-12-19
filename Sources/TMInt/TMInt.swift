@@ -254,7 +254,7 @@ final public class TMInt: SignedInteger, Codable { // Sendable TBD
 	}
 	
 	/// Returns the result and remainder from *lhs* / *rhs*.
-	static public func / <T:BinaryInteger> (lhs: TMInt, rhs: T) -> (d: TMInt, r: T) {
+	static public func / <T:BinaryInteger> (lhs: TMInt, rhs: T) -> (d: TMInt, r: TMInt) {
 		let d: TMInt = 0
 		var r: mp_digit = 0
 		let s: TMInt = 0
@@ -265,11 +265,11 @@ final public class TMInt: SignedInteger, Codable { // Sendable TBD
 			} else {
 				let _ = mp_div_d(&lhs.x, mp_digit(rhs), &d.x, &r)
 			}
-			return (d, T(r))
+			return (d, TMInt(r))
 		} else {
 			let rhs = rhs as! TMInt
 			let _ = mp_div(&lhs.x, &rhs.x, &d.x, &s.x)
-			return (d, T(s))
+			return (d, s)
 		}
 	}
 	
@@ -278,11 +278,13 @@ final public class TMInt: SignedInteger, Codable { // Sendable TBD
 		lhs = lhs / rhs
 	}
 	
+	/// Returns  the remainder from *lhs* / *rhs*.
 	static public func % <T:BinaryInteger> (lhs: TMInt, rhs: T) -> TMInt {
 		let (_, r) = lhs / rhs
-		return TMInt(r)
+		return r
 	}
 	
+	/// Returns  the remainder from *lhs* /= *rhs*. 
 	static public func %= <T:BinaryInteger> (lhs: inout TMInt, rhs: T) {
 		lhs = lhs % rhs
 	}
@@ -430,6 +432,14 @@ extension TMInt {
 	
 	/// Returns a 1's complement of *self* where *self* is treated as a 2's complement number.
 	public func complement() -> TMInt { ~self }
+	
+	/// Extends *self* to *size* Digits.
+	public func grow(to size: Int) {
+		let _ = mp_grow(&x, Int32(size))
+	}
+	
+	/// This function will set *self* to zeros without changing the amount of 	allocated memory.
+	public func zero() { mp_zero(&x) }
 	
 	/// Similar to C's posfix operator *++* or Swift's *+=* operator. *self* is modified.
 	/// - Parameters:
@@ -832,6 +842,31 @@ extension TMInt {
 		let _ = mp_reduce(&a.x, &b.x, &c.x)
 	}
 	
+	///This computes the value required for the modulus *a* and returns it. This function cannot
+	/// fail and does not return any error codes. After the precomputation a reduction can be
+	/// performed with the following ``drReduce``
+	static public func drSetup(_ a: TMInt) -> Int {
+		var d: mp_digit = 0
+		let _ = mp_dr_setup(&a.x, &d)
+		return Int(d)
+	}
+	
+	/// This reduces *a* in place modulo *b* with the pre–computed value *mp*. *b* must be
+	/// of a restricted diminished radix form and *a* must be in the range 0 ≤ a \<b².
+	/// Diminished radix reductions are much faster than both Barrett and Montgomery reductions
+	/// as they have a much lower asymptotic running time. Since the moduli are restricted this
+	/// algorithm is not particularly useful for something like Rabin, RSA or BBS cryptographic
+	/// purposes. This reduction algorithm is useful for Diffie-Hellman and ECC where fixed primes
+	/// are acceptable. Note that, unlike Montgomery reduction, there is no normalization process.
+	/// The result of this function is equal to the correct residue.
+	/// - Parameters:
+	/// - Parameter a: Number to be reduced, in place.
+	/// - Parameter b: Modulus used for the reduction.
+	/// - Parameter mp: Precomputed value to be used for the reduction of *a*
+	static public func drReduce(_ a: inout TMInt, b: TMInt, mp: Int) {
+		let _ = mp_dr_reduce(&a.x, &b.x, mp_digit(mp))
+	}
+	
 	/// Creates a hash value for *self*.
 	public func hash() -> UInt64 {
 		var h: mp_hval = 0
@@ -915,15 +950,16 @@ extension TMInt : ExpressibleByIntegerLiteral {
 			let negative = value.signum() < 0
 			let magnitudeBits = Swift.max(0, value.bitWidth - 1)
 			let wordCount = (magnitudeBits + UInt.bitWidth - 1) / UInt.bitWidth
+			let bytesPerWord = UInt.bitWidth / UInt8.bitWidth
 			var bytes = [UInt8]()
-			bytes.reserveCapacity(wordCount * (UInt.bitWidth / 8))
+			bytes.reserveCapacity(wordCount * bytesPerWord)
 			
 			if negative {
 				var carry: UInt = 1
 				for wordIndex in 0..<wordCount {
 					let inverted = ~value[wordIndex]
 					var (sum, overflow) = inverted.addingReportingOverflow(carry)
-					for _ in 1...4 {
+					for _ in 1...bytesPerWord {
 						bytes.append(UInt8(sum & 0xFF)); sum >>= 8
 					}
 					carry = overflow ? 1 : 0
@@ -933,7 +969,7 @@ extension TMInt : ExpressibleByIntegerLiteral {
 			} else {
 				for wordIndex in 0..<wordCount {
 					var word = value[wordIndex]
-					for _ in 1...4 {
+					for _ in 1...bytesPerWord {
 						bytes.append(UInt8(word & 0xFF)); word >>= 8
 					}
 				}
