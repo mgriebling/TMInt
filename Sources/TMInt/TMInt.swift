@@ -762,7 +762,8 @@ extension TMInt {
 	/// See also ``rand(n:)`` for a generator using the system-level random number generator.
 	/// - Parameters:
 	/// - Parameter n: The number of *mp_int* words to generate.
-	/// - Parameter generator: Random number generator compliant to the ``RandomNumberGenerator`` protocol.
+	/// - Parameter generator: Random number generator compliant to the
+	///  			*RandomNumberGenerator* protocol.
 	/// - Returns: The generated random number.
 	static public func rand<R: RandomNumberGenerator>(n: Int, using generator: inout R) -> TMInt {
 		// this is a clone of the mp_rand code so we can use the Swift RandomeNumberGenerator
@@ -785,7 +786,6 @@ extension TMInt {
 	/// See also ``rand(n:using:)`` for a user-supplied random number generator.
 	/// - Parameters:
 	/// - Parameter n: The number of *mp_int* words to generate.
-	/// - Parameter generator: Random number generator compliant to the ``RandomNumberGenerator`` protocol.
 	/// - Returns: The generated random number.
 	static public func rand(n: Int) -> TMInt {
 		var r = SystemRandomNumberGenerator()
@@ -803,12 +803,12 @@ extension TMInt {
 	}
 	
 	/// This will reduce *a* in place modulo *n* with the pre–computed value *d*.  This routine
-	/// is slower than ``reduce`` but faster for most moduli sizes than the Montgomery reduction.
+	/// is slower than ``reduce(_:b:c:)`` but faster for most moduli sizes than the Montgomery
+	/// reduction.
 	/// - Parameters:
-	/// - Parameter a: Number to be reduced by
-	/// - Parameter n: Modulo used for the reduction
-	/// - Parameter d: Precalculated reduction value
-	/// - Returns: The reduced number *a*.
+	/// - Parameter a: Number to be reduced, in place.
+	/// - Parameter n: Modulo used for the reduction.
+	/// - Parameter d: Precalculated reduction value.
 	static public func reduce2K(_ a: inout TMInt, _ n: TMInt, _ d: Int) {
 		let _ = mp_reduce_2k(&a.x, &n.x, mp_digit(d))
 	}
